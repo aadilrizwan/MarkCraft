@@ -1,0 +1,33 @@
+{
+  "name": "markcraft",
+  "version": "0.1.0",
+  "description": "A lightweight Markdown-to-HTML parser and CLI tool",
+  "main": "dist/parser.js",
+  "types": "dist/parser.d.ts",
+  "bin": {
+    "markcraft": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "dev": "tsc --watch",
+    "lint": "tsc --noEmit"
+  },
+  "keywords": [
+    "markdown",
+    "parser",
+    "html",
+    "converter",
+    "cli"
+  ],
+  "author": "ma rizwan",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/jest": "29.5.12",
+    "@types/node": "20.11.19",
+    "jest": "29.7.0",
+    "ts-jest": "29.1.2",
+    "typescript": "5.3.3"
+  }
+}
