@@ -85,7 +85,3 @@ Markcraft uses a three-stage pipeline:
 ```
 Input String → Tokenizer → Parser (AST) → Renderer → HTML String
 ```
-
-## License
-
-MIT
