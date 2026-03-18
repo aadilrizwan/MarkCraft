@@ -6,3 +6,8 @@ coverage/
 .env.local
 *.log
 .DS_Store
+
+# Docs site (Next.js)
+docs/.next/
+docs/out/
+docs/node_modules/
