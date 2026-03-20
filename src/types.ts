@@ -1,9 +1,5 @@
-/**
- * AST Node types for the Markcraft Markdown parser.
- * Each node represents a distinct Markdown element in the parsed tree.
- */
 
-// ─── Node Type Enum ──────────────────────────────────────────────
+
 
 export enum NodeType {
   Document = 'document',
@@ -30,13 +26,11 @@ export enum NodeType {
   HtmlEntity = 'html_entity',
 }
 
-// ─── Base Node ───────────────────────────────────────────────────
 
 export interface BaseNode {
   type: NodeType;
 }
 
-// ─── Block-Level Nodes ───────────────────────────────────────────
 
 export interface DocumentNode extends BaseNode {
   type: NodeType.Document;
@@ -107,7 +101,6 @@ export interface TableCellNode extends BaseNode {
 
 export type TableAlignment = 'left' | 'center' | 'right' | 'none';
 
-// ─── Inline-Level Nodes ──────────────────────────────────────────
 
 export interface TextNode extends BaseNode {
   type: NodeType.Text;
@@ -157,7 +150,6 @@ export interface HtmlEntityNode extends BaseNode {
   value: string;
 }
 
-// ─── Union Types ────────────────────────────────────────────────
 
 export type BlockNode =
   | HeadingNode
@@ -181,7 +173,6 @@ export type InlineNode =
 
 export type AstNode = DocumentNode | BlockNode | InlineNode | ListItemNode | TaskItemNode | TableRowNode | TableCellNode;
 
-// ─── Token Types (used by tokenizer) ─────────────────────────────
 
 export enum TokenType {
   Heading = 'heading',
