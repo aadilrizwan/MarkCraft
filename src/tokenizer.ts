@@ -1,8 +1,3 @@
-/**
- * Block-level tokenizer for Markcraft.
- * Splits raw Markdown input into block-level tokens (headings, paragraphs,
- * code blocks, blockquotes, lists, horizontal rules, tables).
- */
 
 import {
   TokenType,
@@ -18,9 +13,7 @@ import {
 } from './types';
 import { splitLines, isBlankLine, countLeadingSpaces } from './utils';
 
-/**
- * Tokenizes a Markdown string into an array of block-level tokens.
- */
+
 export function tokenize(input: string): BlockToken[] {
   const lines = splitLines(input);
   const tokens: BlockToken[] = [];
@@ -87,14 +80,12 @@ export function tokenize(input: string): BlockToken[] {
   return tokens;
 }
 
-// ─── Internal Types ──────────────────────────────────────────────
 
 interface TokenizeResult {
   token: BlockToken;
   nextLine: number;
 }
 
-// ─── Heading ─────────────────────────────────────────────────────
 
 const HEADING_REGEX = /^(#{1,6})\s+(.+)$/;
 
@@ -118,7 +109,6 @@ function tryTokenizeHeading(lines: string[], lineIndex: number): TokenizeResult 
   return { token, nextLine: lineIndex + 1 };
 }
 
-// ─── Horizontal Rule ─────────────────────────────────────────────
 
 const HR_REGEX = /^(\*{3,}|-{3,}|_{3,})\s*$/;
 
@@ -136,7 +126,6 @@ function tryTokenizeHorizontalRule(lines: string[], lineIndex: number): Tokenize
   return { token, nextLine: lineIndex + 1 };
 }
 
-// ─── Fenced Code Block ──────────────────────────────────────────
 
 const CODE_FENCE_OPEN_REGEX = /^(`{3,}|~{3,})(.*)$/;
 
@@ -178,7 +167,6 @@ function tryTokenizeCodeBlock(lines: string[], lineIndex: number): TokenizeResul
   return { token, nextLine: j };
 }
 
-// ─── Blockquote ──────────────────────────────────────────────────
 
 const BLOCKQUOTE_REGEX = /^>\s?(.*)$/;
 
@@ -217,7 +205,6 @@ function tryTokenizeBlockquote(lines: string[], lineIndex: number): TokenizeResu
   return { token, nextLine: j };
 }
 
-// ─── Lists ───────────────────────────────────────────────────────
 
 const UNORDERED_LIST_REGEX = /^(\s*)([-*+])\s+(.*)$/;
 const ORDERED_LIST_REGEX = /^(\s*)(\d+)\.\s+(.*)$/;
@@ -283,7 +270,6 @@ function tryTokenizeList(lines: string[], lineIndex: number): TokenizeResult | n
   return { token, nextLine: j };
 }
 
-// ─── Table ───────────────────────────────────────────────────────
 
 const TABLE_ROW_REGEX = /^\|(.+)\|$/;
 const TABLE_ALIGNMENT_REGEX = /^\|(\s*:?-+:?\s*\|)+$/;
@@ -325,7 +311,6 @@ function tryTokenizeTable(lines: string[], lineIndex: number): TokenizeResult | 
   return { token, nextLine: j };
 }
 
-// ─── Paragraph (default fallback) ────────────────────────────────
 
 function tokenizeParagraph(lines: string[], lineIndex: number): TokenizeResult {
   const rawLines: string[] = [];
