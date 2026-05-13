@@ -11,3 +11,4 @@ coverage/
 docs/.next/
 docs/out/
 docs/node_modules/
+docs/next-env.d.ts
