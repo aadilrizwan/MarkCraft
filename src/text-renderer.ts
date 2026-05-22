@@ -247,3 +247,285 @@ function isBlockNode(node: any): boolean {
     NodeType.Table,
   ].includes(node.type);
 }
+
+// ANSI Terminal Renderer
+
+const ANSI_RESET = '\x1b[0m';
+const ANSI_BOLD = '\x1b[1m';
+const ANSI_DIM = '\x1b[2m';
+const ANSI_ITALIC = '\x1b[3m';
+const ANSI_UNDERLINE = '\x1b[4m';
+const ANSI_STRIKETHROUGH = '\x1b[9m';
+const ANSI_RED = '\x1b[31m';
+const ANSI_GREEN = '\x1b[32m';
+const ANSI_YELLOW = '\x1b[33m';
+const ANSI_BLUE = '\x1b[34m';
+const ANSI_MAGENTA = '\x1b[35m';
+const ANSI_CYAN = '\x1b[36m';
+const ANSI_WHITE = '\x1b[37m';
+const ANSI_GRAY = '\x1b[90m';
+const ANSI_BG_GRAY = '\x1b[100m';
+
+export interface AnsiRenderOptions {
+  wrapWidth: number;
+  colors: boolean;
+  showUrls: boolean;
+  showCheckboxes: boolean;
+  maxTableColWidth: number;
+  hrChar: string;
+  hrWidth: number;
+}
+
+const DEFAULT_ANSI_OPTIONS: AnsiRenderOptions = {
+  wrapWidth: 80,
+  colors: true,
+  showUrls: true,
+  showCheckboxes: true,
+  maxTableColWidth: 30,
+  hrChar: '─',
+  hrWidth: 60,
+};
+
+export function renderToAnsi(
+  document: DocumentNode,
+  options?: Partial<AnsiRenderOptions>,
+): string {
+  const opts = { ...DEFAULT_ANSI_OPTIONS, ...options };
+  const blocks = document.children.map(node => renderBlockAnsi(node, opts, 0));
+  return blocks.filter(b => b.length > 0).join('\n\n') + '\n';
+}
+
+function renderBlockAnsi(node: BlockNode, opts: AnsiRenderOptions, depth: number): string {
+  switch (node.type) {
+    case NodeType.Heading:
+      return renderHeadingAnsi(node as HeadingNode, opts);
+    case NodeType.Paragraph:
+      return renderParagraphAnsi(node as ParagraphNode, opts, depth);
+    case NodeType.Blockquote:
+      return renderBlockquoteAnsi(node as BlockquoteNode, opts, depth);
+    case NodeType.CodeBlock:
+      return renderCodeBlockAnsi(node as CodeBlockNode, opts);
+    case NodeType.HorizontalRule:
+      return opts.colors
+        ? `${ANSI_DIM}${opts.hrChar.repeat(opts.hrWidth)}${ANSI_RESET}`
+        : opts.hrChar.repeat(opts.hrWidth);
+    case NodeType.List:
+      return renderListAnsi(node as ListNode, opts, depth);
+    case NodeType.Table:
+      return renderTableAnsi(node as TableNode, opts);
+    default:
+      return '';
+  }
+}
+
+function renderHeadingAnsi(node: HeadingNode, opts: AnsiRenderOptions): string {
+  const text = renderInlinesAnsi(node.children, opts);
+
+  if (!opts.colors) {
+    return text;
+  }
+
+  const levelStyles: Record<number, string> = {
+    1: `${ANSI_BOLD}${ANSI_MAGENTA}`,
+    2: `${ANSI_BOLD}${ANSI_CYAN}`,
+    3: `${ANSI_BOLD}${ANSI_BLUE}`,
+    4: `${ANSI_BOLD}${ANSI_GREEN}`,
+    5: ANSI_BOLD,
+    6: `${ANSI_BOLD}${ANSI_GRAY}`,
+  };
+
+  const prefix = '#'.repeat(node.level);
+  const style = levelStyles[node.level] ?? ANSI_BOLD;
+  return `${style}${prefix} ${text}${ANSI_RESET}`;
+}
+
+function renderParagraphAnsi(node: ParagraphNode, opts: AnsiRenderOptions, depth: number): string {
+  const text = renderInlinesAnsi(node.children, opts);
+  const indent = '  '.repeat(depth);
+
+  if (opts.wrapWidth > 0) {
+    return wrapText(text, opts.wrapWidth - indent.length * 2, indent);
+  }
+  return indent + text;
+}
+
+function renderBlockquoteAnsi(node: BlockquoteNode, opts: AnsiRenderOptions, depth: number): string {
+  const innerBlocks = node.children.map(child => renderBlockAnsi(child, opts, depth));
+  const inner = innerBlocks.join('\n\n');
+  const bar = opts.colors ? `${ANSI_GRAY}▎${ANSI_RESET} ` : '│ ';
+  return inner.split('\n').map(line => `${bar}${line}`).join('\n');
+}
+
+function renderCodeBlockAnsi(node: CodeBlockNode, opts: AnsiRenderOptions): string {
+  const lines = node.value.split('\n');
+  if (lines[lines.length - 1] === '') lines.pop();
+
+  const langLabel = node.language
+    ? (opts.colors ? `${ANSI_GRAY} ${node.language} ${ANSI_RESET}` : ` [${node.language}] `)
+    : '';
+
+  const border = opts.colors
+    ? `${ANSI_GRAY}${opts.hrChar.repeat(opts.hrWidth)}${ANSI_RESET}`
+    : opts.hrChar.repeat(opts.hrWidth);
+
+  const codeLines = lines.map(line =>
+    opts.colors
+      ? `${ANSI_BG_GRAY}  ${line.padEnd(opts.hrWidth - 4)}  ${ANSI_RESET}`
+      : `  ${line}`
+  );
+
+  if (langLabel) {
+    return [border, langLabel, ...codeLines, border].join('\n');
+  }
+  return [border, ...codeLines, border].join('\n');
+}
+
+function renderListAnsi(node: ListNode, opts: AnsiRenderOptions, depth: number): string {
+  const indent = '  '.repeat(depth);
+
+  return node.children.map((item, index) => {
+    const marker = node.ordered
+      ? (opts.colors ? `${ANSI_YELLOW}${node.start + index}.${ANSI_RESET}` : `${node.start + index}.`)
+      : (opts.colors ? `${ANSI_CYAN}•${ANSI_RESET}` : '•');
+
+    const content = renderListItemAnsi(item as ListItemNode, opts, depth + 1);
+    return `${indent}${marker} ${content}`;
+  }).join('\n');
+}
+
+function renderListItemAnsi(node: ListItemNode, opts: AnsiRenderOptions, depth: number): string {
+  const nodeAny = node as any;
+  if (nodeAny.type === NodeType.TaskItem || nodeAny.type === 'task_item') {
+    const taskNode = node as any;
+    const checkbox = taskNode.checked
+      ? (opts.colors ? `${ANSI_GREEN}[✓]${ANSI_RESET}` : '[✓]')
+      : (opts.colors ? `${ANSI_GRAY}[ ]${ANSI_RESET}` : '[ ]');
+    const content = renderInlinesAnsi(taskNode.children as InlineNode[], opts);
+    return `${checkbox} ${content}`;
+  }
+
+  const parts: string[] = [];
+  for (const child of node.children) {
+    if (isBlockNode(child)) {
+      parts.push(renderBlockAnsi(child as BlockNode, opts, depth));
+    } else {
+      parts.push(renderInlineAnsi(child as InlineNode, opts));
+    }
+  }
+  return parts.join('');
+}
+
+function renderTableAnsi(node: TableNode, opts: AnsiRenderOptions): string {
+  const allRows = [node.headers, ...node.rows.map(r => r.children)];
+  const colCount = node.headers.length;
+  const colWidths: number[] = new Array(colCount).fill(0);
+  const maxW = opts.maxTableColWidth;
+
+  for (const row of allRows) {
+    for (let i = 0; i < Math.min(row.length, colCount); i++) {
+      const cellText = renderInlinesText(row[i].children, {
+        wrapWidth: 0,
+        bulletChar: '•',
+        showUrls: false,
+        showImageAlt: true,
+        indentString: '  ',
+        uppercaseHeadings: false,
+        hrChar: '─',
+        hrWidth: 40,
+      });
+      colWidths[i] = Math.min(maxW, Math.max(colWidths[i], cellText.length));
+    }
+  }
+
+  const plainOpts: TextRenderOptions = {
+    wrapWidth: 0,
+    bulletChar: '•',
+    showUrls: false,
+    showImageAlt: true,
+    indentString: '  ',
+    uppercaseHeadings: false,
+    hrChar: '─',
+    hrWidth: 40,
+  };
+
+  const headerCells = node.headers.map((cell, i) => {
+    const text = renderInlinesText(cell.children, plainOpts);
+    const truncated = text.slice(0, colWidths[i]).padEnd(colWidths[i]);
+    return opts.colors ? `${ANSI_BOLD}${truncated}${ANSI_RESET}` : truncated;
+  });
+
+  const topBorder = '┌' + colWidths.map(w => '─'.repeat(w + 2)).join('┬') + '┐';
+  const separator = '├' + colWidths.map(w => '─'.repeat(w + 2)).join('┼') + '┤';
+  const bottomBorder = '└' + colWidths.map(w => '─'.repeat(w + 2)).join('┴') + '┘';
+
+  const headerLine = '│ ' + headerCells.join(' │ ') + ' │';
+
+  const bodyLines = node.rows.map(row =>
+    '│ ' + row.children.map((cell, i) => {
+      const text = renderInlinesText(cell.children, plainOpts);
+      return text.slice(0, colWidths[i] || 0).padEnd(colWidths[i] || 0);
+    }).join(' │ ') + ' │'
+  );
+
+  if (opts.colors) {
+    return [
+      `${ANSI_GRAY}${topBorder}${ANSI_RESET}`,
+      headerLine,
+      `${ANSI_GRAY}${separator}${ANSI_RESET}`,
+      ...bodyLines,
+      `${ANSI_GRAY}${bottomBorder}${ANSI_RESET}`,
+    ].join('\n');
+  }
+
+  return [topBorder, headerLine, separator, ...bodyLines, bottomBorder].join('\n');
+}
+
+function renderInlinesAnsi(nodes: InlineNode[], opts: AnsiRenderOptions): string {
+  return nodes.map(n => renderInlineAnsi(n, opts)).join('');
+}
+
+function renderInlineAnsi(node: InlineNode, opts: AnsiRenderOptions): string {
+  if (!opts.colors) {
+    return renderInlineText(node, {
+      wrapWidth: 0,
+      bulletChar: '•',
+      showUrls: opts.showUrls,
+      showImageAlt: true,
+      indentString: '  ',
+      uppercaseHeadings: false,
+      hrChar: '─',
+      hrWidth: 40,
+    });
+  }
+
+  switch (node.type) {
+    case NodeType.Text:
+      return (node as TextNode).value;
+    case NodeType.Emphasis:
+      return `${ANSI_ITALIC}${renderInlinesAnsi((node as EmphasisNode).children, opts)}${ANSI_RESET}`;
+    case NodeType.Strong:
+      return `${ANSI_BOLD}${renderInlinesAnsi((node as StrongNode).children, opts)}${ANSI_RESET}`;
+    case NodeType.Strikethrough:
+      return `${ANSI_STRIKETHROUGH}${renderInlinesAnsi((node as StrikethroughNode).children, opts)}${ANSI_RESET}`;
+    case NodeType.InlineCode:
+      return `${ANSI_BG_GRAY} ${(node as InlineCodeNode).value} ${ANSI_RESET}`;
+    case NodeType.Link: {
+      const lk = node as LinkNode;
+      const text = renderInlinesAnsi(lk.children, opts);
+      const coloredText = `${ANSI_UNDERLINE}${ANSI_BLUE}${text}${ANSI_RESET}`;
+      if (opts.showUrls && lk.url !== text) {
+        return `${coloredText} ${ANSI_GRAY}(${lk.url})${ANSI_RESET}`;
+      }
+      return coloredText;
+    }
+    case NodeType.Image: {
+      const img = node as ImageNode;
+      return `${ANSI_GRAY}[Image: ${ANSI_RESET}${img.alt}${ANSI_GRAY}]${ANSI_RESET}`;
+    }
+    case NodeType.LineBreak:
+      return '\n';
+    default:
+      return '';
+  }
+}
+
